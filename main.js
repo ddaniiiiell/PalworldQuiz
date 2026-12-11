@@ -44,7 +44,7 @@ function loadRun() {
       mode: saved.mode,
       phase: saved.phase,
       found: [...new Set(Array.isArray(saved.found) ? saved.found.filter((number) => validNumbers.has(number)) : [])],
-      showPictures: saved.showPictures === true,
+      clueMode: ["hidden", "silhouette", "pictures"].includes(saved.clueMode) ? saved.clueMode : saved.showPictures === true ? "pictures" : "hidden",
       elapsedMs: Math.max(0, Number(saved.elapsedMs) || 0),
       startedAt: Number(saved.startedAt) || Date.now(),
       endReason: saved.endReason || null,
@@ -63,7 +63,7 @@ function startRun(mode) {
     startPractice();
     return;
   }
-  run = { mode, phase: "playing", found: [], showPictures: $("pictureCluesInput").checked, elapsedMs: 0, startedAt: Date.now(), endReason: null };
+  run = { mode, phase: "playing", found: [], clueMode: document.querySelector('input[name="clueMode"]:checked').value, elapsedMs: 0, startedAt: Date.now(), endReason: null };
   filter = "all";
   clearTimeout(guessInputTimeout);
   clearSuggestions();
@@ -346,10 +346,10 @@ function renderPractice() {
   }
 }
 
-function tileFor(pal, found, finished, showPictures) {
+function tileFor(pal, found, finished, clueMode) {
   const tile = document.createElement("div");
-  tile.className = `pal-tile ${found ? "found" : finished ? "missed" : showPictures ? "unknown picture-clue" : "unknown"}`;
-  tile.setAttribute("aria-label", `Number ${pal.number}: ${found || finished ? pal.name : showPictures ? "name unknown, portrait clue shown" : "unknown"}`);
+  tile.className = `pal-tile ${found ? "found" : finished ? "missed" : clueMode === "silhouette" ? "unknown silhouette-clue" : clueMode === "pictures" ? "unknown picture-clue" : "unknown"}`;
+  tile.setAttribute("aria-label", `Number ${pal.number}: ${found || finished ? pal.name : clueMode === "silhouette" ? "name unknown, silhouette clue shown" : clueMode === "pictures" ? "name unknown, portrait clue shown" : "unknown"}`);
 
   const number = document.createElement("span");
   number.className = "pal-tile-number";
@@ -362,11 +362,11 @@ function tileFor(pal, found, finished, showPictures) {
   mark.textContent = found ? "✓" : finished ? "×" : "?";
   tile.append(mark);
 
-  if (found || finished || showPictures) {
+  if (found || finished || clueMode !== "hidden") {
     const image = document.createElement("img");
     image.className = "pal-tile-image";
     image.src = palImage(pal);
-    image.alt = found || finished ? "" : "Pal portrait clue";
+    image.alt = found || finished ? "" : clueMode === "silhouette" ? "Pal silhouette clue" : "Pal portrait clue";
     image.loading = "lazy";
     image.onerror = () => image.remove();
     tile.append(image);
@@ -407,7 +407,7 @@ function renderIndex() {
     heading.append(first, document.createTextNode(group.label.split(" / ")[1]));
     const grid = document.createElement("div");
     grid.className = "pal-grid";
-    grid.append(...entries.map((pal) => tileFor(pal, found.has(pal.number), finished, run.showPictures)));
+    grid.append(...entries.map((pal) => tileFor(pal, found.has(pal.number), finished, run.clueMode)));
     section.append(heading, grid);
     container.append(section);
   }
@@ -434,10 +434,9 @@ function renderGame() {
   $("missingFilterCount").textContent = String(TOTAL - run.found.length);
   $("allFilterCount").textContent = String(TOTAL);
   $("indexCount").textContent = String(TOTAL - run.found.length);
-  $("indexSubtitle").textContent = finished ? "The remaining names are revealed below." : run.showPictures ? "Use the portraits as clues. Names appear when you remember them." : "Names appear as you remember them. Variants have their own slots.";
-  $("pictureCluesButton").hidden = finished;
-  $("pictureCluesButton").textContent = run.showPictures ? "Pictures on" : "Pictures off";
-  $("pictureCluesButton").setAttribute("aria-pressed", String(run.showPictures));
+  $("indexSubtitle").textContent = finished ? "The remaining names are revealed below." : run.clueMode === "silhouette" ? "Name each Pal from its silhouette. Correct guesses reveal the full picture." : run.clueMode === "pictures" ? "Use the portraits as clues. Names appear when you remember them." : "Names appear as you remember them. Variants have their own slots.";
+  $("clueModeControl").hidden = finished;
+  $("clueModeSelect").value = run.clueMode;
   $("guessInput").disabled = finished || paused;
   $("guessForm").hidden = finished;
   $("runActions").hidden = finished;
@@ -468,7 +467,7 @@ function render() {
 function updateModeSelection() {
   document.querySelectorAll(".mode-option").forEach((option) => option.classList.toggle("selected", option.querySelector("input").checked));
   const practice = document.querySelector('input[name="mode"]:checked')?.value === "practice";
-  $("pictureCluesOption").hidden = practice;
+  $("clueModeOption").hidden = practice;
   $("startButton").firstChild.textContent = practice ? "Start practicing " : "Start the challenge ";
   const due = practiceDueCount(pals, loadPracticeRecords());
   $("setupNote").textContent = practice
@@ -487,10 +486,10 @@ function closeDialog() {
 
 document.querySelectorAll('input[name="mode"]').forEach((input) => input.addEventListener("change", updateModeSelection));
 $("startButton").addEventListener("click", () => startRun(document.querySelector('input[name="mode"]:checked').value));
-$("pictureCluesButton").addEventListener("click", () => {
+$("clueModeSelect").addEventListener("change", () => {
   if (!run || run.mode === "practice" || run.phase === "finished") return;
-  run.showPictures = !run.showPictures;
-  $("pictureCluesInput").checked = run.showPictures;
+  run.clueMode = $("clueModeSelect").value;
+  document.querySelector(`input[name="clueMode"][value="${run.clueMode}"]`).checked = true;
   saveRun();
   renderGame();
 });
@@ -505,7 +504,7 @@ document.addEventListener("keydown", (event) => { if (event.key === "Escape" && 
 $("newRunButton").addEventListener("click", () => {
   clearTimeout(guessInputTimeout);
   const lastMode = run.mode;
-  $("pictureCluesInput").checked = run.showPictures;
+  if (run.clueMode) document.querySelector(`input[name="clueMode"][value="${run.clueMode}"]`).checked = true;
   run = null;
   localStorage.removeItem(STORAGE_KEY);
   document.querySelector(`input[name="mode"][value="${lastMode}"]`).checked = true;

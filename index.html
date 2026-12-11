@@ -10,8 +10,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="./styles.css?v=8" />
-    <script type="module" src="./main.js?v=8"></script>
+    <link rel="stylesheet" href="./styles.css?v=9" />
+    <script type="module" src="./main.js?v=9"></script>
   </head>
   <body>
     <div class="site-shell">
@@ -53,11 +53,14 @@
                   <span class="radio-indicator" aria-hidden="true"></span>
                 </label>
               </div>
-              <label id="pictureCluesOption" class="picture-clues-option">
-                <input id="pictureCluesInput" type="checkbox" />
-                <span><strong>Show pictures as clues</strong><small>See each portrait while its name is still blank</small></span>
-                <span class="picture-clues-switch" aria-hidden="true"></span>
-              </label>
+              <fieldset id="clueModeOption" class="clue-mode-option">
+                <legend>PICTURE CLUES</legend>
+                <div class="clue-mode-choices">
+                  <label class="clue-choice"><input type="radio" name="clueMode" value="hidden" checked /><strong>Hidden</strong><small>Reveal on guess</small></label>
+                  <label class="clue-choice"><input type="radio" name="clueMode" value="silhouette" /><strong>Silhouettes</strong><small>Shapes only</small></label>
+                  <label class="clue-choice"><input type="radio" name="clueMode" value="pictures" /><strong>Full pictures</strong><small>See every Pal</small></label>
+                </div>
+              </fieldset>
               <button id="startButton" class="primary-button" type="button">Start the challenge <span aria-hidden="true">↗</span></button>
               <p id="setupNote" class="setup-note">Names are accepted in any order and added as you type.</p>
             </div>
@@ -99,7 +102,7 @@
 
           <div class="index-area">
             <div class="index-intro"><div><div class="section-kicker">YOUR FIELD GUIDE / <span>001—203</span></div><h2>The Palpedia<span>.</span></h2><p id="indexSubtitle">Blank for now. How much can you remember?</p></div><div class="index-count"><strong id="indexCount">287</strong><span>ENTRIES TO FIND</span></div></div>
-            <div class="index-toolbar"><div id="filterButtons" class="filter-buttons" role="group" aria-label="Filter Palpedia"><button type="button" data-filter="all" class="active" aria-pressed="true">All <span id="allFilterCount">287</span></button><button type="button" data-filter="missing" aria-pressed="false">Missing <span id="missingFilterCount">287</span></button><button type="button" data-filter="found" aria-pressed="false">Found <span id="foundFilterCount">0</span></button></div><div class="toolbar-actions"><button id="pictureCluesButton" class="picture-clues-button" type="button" aria-pressed="false">Pictures off</button><div class="toolbar-key"><span class="key-dot"></span> INDEX ORDER</div></div></div>
+            <div class="index-toolbar"><div id="filterButtons" class="filter-buttons" role="group" aria-label="Filter Palpedia"><button type="button" data-filter="all" class="active" aria-pressed="true">All <span id="allFilterCount">287</span></button><button type="button" data-filter="missing" aria-pressed="false">Missing <span id="missingFilterCount">287</span></button><button type="button" data-filter="found" aria-pressed="false">Found <span id="foundFilterCount">0</span></button></div><div class="toolbar-actions"><label id="clueModeControl" class="clue-mode-control" for="clueModeSelect">CLUES <select id="clueModeSelect"><option value="hidden">Hidden</option><option value="silhouette">Silhouettes</option><option value="pictures">Full pictures</option></select></label><div class="toolbar-key"><span class="key-dot"></span> INDEX ORDER</div></div></div>
             <div id="indexGroups" class="index-groups"></div>
             <div class="index-end">YOU'VE REACHED THE END OF THE PALPEDIA <span>✦</span></div>
           </div>
