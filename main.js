@@ -1,5 +1,5 @@
 import { pals } from "./pals.js";
-import { TIMED_LIMIT_MS, elapsedMs, remainingMs, formatTime, findPal, suggestPals } from "./quiz.js?v=2";
+import { TIMED_LIMIT_MS, elapsedMs, remainingMs, formatTime, findPal, suggestPals, normalizeName } from "./quiz.js?v=2";
 import { nextPracticeRecord, selectPracticeDeck, practiceDueCount } from "./practice.js?v=1";
 
 const STORAGE_KEY = "paldeck-challenge-run-v1";
@@ -18,6 +18,7 @@ const $ = (id) => document.getElementById(id);
 let run = loadRun();
 let filter = "all";
 let feedbackTimeout;
+let guessInputTimeout;
 
 function loadRun() {
   try {
@@ -64,6 +65,7 @@ function startRun(mode) {
   }
   run = { mode, phase: "playing", found: [], showPictures: $("pictureCluesInput").checked, elapsedMs: 0, startedAt: Date.now(), endReason: null };
   filter = "all";
+  clearTimeout(guessInputTimeout);
   clearSuggestions();
   saveRun();
   render();
@@ -73,6 +75,7 @@ function startRun(mode) {
 
 function finishRun(reason) {
   if (!run || run.mode === "practice" || run.phase === "finished") return;
+  clearTimeout(guessInputTimeout);
   clearSuggestions();
   run.elapsedMs = run.mode === "timed" && reason === "time" ? TIMED_LIMIT_MS : elapsedMs(run);
   run.phase = "finished";
@@ -84,6 +87,7 @@ function finishRun(reason) {
 
 function togglePause() {
   if (!run || run.phase === "finished") return;
+  clearTimeout(guessInputTimeout);
   clearSuggestions();
   if (run.phase === "playing") {
     run.elapsedMs = elapsedMs(run);
@@ -104,7 +108,7 @@ function setFeedback(message, kind = "", persistent = false) {
   clearTimeout(feedbackTimeout);
   if (kind && !persistent) feedbackTimeout = setTimeout(() => {
     if (run?.phase === "playing") {
-      node.textContent = "Press Enter to add each Pal.";
+      node.textContent = "Correct names are added automatically.";
       node.className = "guess-feedback";
     }
   }, 3500);
@@ -132,6 +136,7 @@ function showSuggestions(matches) {
 
 function acceptPal(pal) {
   if (!run || run.phase !== "playing") return;
+  clearTimeout(guessInputTimeout);
   const input = $("guessInput");
   clearSuggestions();
   if (run.found.includes(pal.number)) {
@@ -151,6 +156,7 @@ function acceptPal(pal) {
 function submitGuess(event) {
   event.preventDefault();
   if (!run || run.phase !== "playing") return;
+  clearTimeout(guessInputTimeout);
   const input = $("guessInput");
   const guess = input.value.trim();
   if (!guess) return;
@@ -161,13 +167,45 @@ function submitGuess(event) {
     const matches = suggestPals(guess, pals);
     if (matches.length) {
       showSuggestions(matches);
-      setFeedback(matches.length === 1 ? "Close! Select the suggestion to add that Pal." : "Close! Choose the Pal you meant below.", "error", true);
+      setFeedback("Choose a suggestion to add that Pal.", "error", true);
     } else {
       clearSuggestions();
       setFeedback("No match. Try the full Pal name, including its variant.", "error");
     }
     input.select();
   }
+}
+
+function handleGuessInput() {
+  clearTimeout(guessInputTimeout);
+  if (!run || run.phase !== "playing") return;
+  const input = $("guessInput");
+  const guess = input.value.trim();
+  if (!$("suggestions").hidden) {
+    clearSuggestions();
+    setFeedback("Correct names are added automatically.");
+  }
+  if (!guess) return;
+
+  const pal = findPal(guess, pals);
+  if (pal) {
+    const key = normalizeName(pal.name);
+    const hasLongerName = pals.some((other) => other.number !== pal.number && normalizeName(other.name).startsWith(key));
+    if (!hasLongerName) {
+      acceptPal(pal);
+    } else {
+      guessInputTimeout = setTimeout(() => {
+        if (run?.phase === "playing" && findPal(input.value, pals)?.number === pal.number) acceptPal(pal);
+      }, 900);
+    }
+    return;
+  }
+
+  guessInputTimeout = setTimeout(() => {
+    if (run?.phase !== "playing" || input.value.trim() !== guess) return;
+    const matches = suggestPals(guess, pals);
+    if (matches.length) showSuggestions(matches);
+  }, 450);
 }
 
 function updateTimer() {
@@ -435,7 +473,7 @@ function updateModeSelection() {
   const due = practiceDueCount(pals, loadPracticeRecords());
   $("setupNote").textContent = practice
     ? `${due ? `${due} ${due === 1 ? "Pal is" : "Pals are"} due for review. ` : ""}Name portraits from memory; missed answers are shown for later review.`
-    : "Names are accepted in any order. Press Enter after each guess.";
+    : "Names are accepted in any order and added as you type.";
 }
 
 function openDialog() {
@@ -457,12 +495,7 @@ $("pictureCluesButton").addEventListener("click", () => {
   renderGame();
 });
 $("guessForm").addEventListener("submit", submitGuess);
-$("guessInput").addEventListener("input", () => {
-  if (!$("suggestions").hidden) {
-    clearSuggestions();
-    setFeedback("Press Enter to add each Pal.");
-  }
-});
+$("guessInput").addEventListener("input", handleGuessInput);
 $("pauseButton").addEventListener("click", togglePause);
 $("giveUpButton").addEventListener("click", openDialog);
 $("dialogCancel").addEventListener("click", () => { closeDialog(); $("giveUpButton").focus(); });
@@ -470,6 +503,7 @@ $("dialogConfirm").addEventListener("click", () => finishRun("giveup"));
 $("confirmDialog").addEventListener("click", (event) => { if (event.target === $("confirmDialog")) closeDialog(); });
 document.addEventListener("keydown", (event) => { if (event.key === "Escape" && !$("confirmDialog").hidden) closeDialog(); });
 $("newRunButton").addEventListener("click", () => {
+  clearTimeout(guessInputTimeout);
   const lastMode = run.mode;
   $("pictureCluesInput").checked = run.showPictures;
   run = null;
