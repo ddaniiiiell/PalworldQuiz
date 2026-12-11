@@ -141,14 +141,14 @@ function acceptPal(pal) {
   clearSuggestions();
   if (run.found.includes(pal.number)) {
     setFeedback(`${pal.name} is already in your Palpedia.`, "error");
-    input.select();
+    input.focus();
     return;
   }
   run.found.push(pal.number);
   input.value = "";
   saveRun();
   setFeedback(`+1 found! ${pal.name} added to your Palpedia.`, "success");
-  renderGame();
+  renderGame(pal);
   if (run.found.length === TOTAL) finishRun("complete");
   else input.focus();
 }
@@ -172,7 +172,7 @@ function submitGuess(event) {
       clearSuggestions();
       setFeedback("No match. Try the full Pal name, including its variant.", "error");
     }
-    input.select();
+    input.focus();
   }
 }
 
@@ -191,12 +191,16 @@ function handleGuessInput() {
   if (pal) {
     const key = normalizeName(pal.name);
     const hasLongerName = pals.some((other) => other.number !== pal.number && normalizeName(other.name).startsWith(key));
+    if (run.found.includes(pal.number)) {
+      setFeedback(hasLongerName ? `${pal.name} is already found. Keep typing for a variant.` : `${pal.name} is already in your Palpedia.`, "error");
+      return;
+    }
     if (!hasLongerName) {
       acceptPal(pal);
     } else {
       guessInputTimeout = setTimeout(() => {
         if (run?.phase === "playing" && findPal(input.value, pals)?.number === pal.number) acceptPal(pal);
-      }, 900);
+      }, 650);
     }
     return;
   }
@@ -348,6 +352,7 @@ function renderPractice() {
 
 function tileFor(pal, found, finished, clueMode) {
   const tile = document.createElement("div");
+  tile.dataset.palNumber = pal.number;
   tile.className = `pal-tile ${found ? "found" : finished ? "missed" : clueMode === "silhouette" ? "unknown silhouette-clue" : clueMode === "pictures" ? "unknown picture-clue" : "unknown"}`;
   tile.setAttribute("aria-label", `Number ${pal.number}: ${found || finished ? pal.name : clueMode === "silhouette" ? "name unknown, silhouette clue shown" : clueMode === "pictures" ? "name unknown, portrait clue shown" : "unknown"}`);
 
@@ -419,7 +424,7 @@ function renderIndex() {
   }
 }
 
-function renderGame() {
+function renderGame(changedPal = null) {
   if (!run) return;
   const finished = run.phase === "finished";
   const paused = run.phase === "paused";
@@ -452,7 +457,9 @@ function renderGame() {
   }
   updateTimer();
   if (finished) $("timer").textContent = formatTime(run.mode === "timed" ? Math.max(0, TIMED_LIMIT_MS - run.elapsedMs) : run.elapsedMs);
-  renderIndex();
+  const currentTile = changedPal && filter === "all" && $("indexGroups").querySelector(`[data-pal-number="${changedPal.number}"]`);
+  if (currentTile) currentTile.replaceWith(tileFor(changedPal, true, finished, run.clueMode));
+  else renderIndex();
 }
 
 function render() {
