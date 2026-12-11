@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { pals } from "../pals.js";
-import { TIMED_LIMIT_MS, elapsedMs, remainingMs, formatTime, findPal, isNearMiss, normalizeName } from "../quiz.js";
+import { TIMED_LIMIT_MS, elapsedMs, remainingMs, formatTime, findPal, suggestPals, normalizeName } from "../quiz.js";
 
 test("the Palpedia has 203 base Pals and 84 variants without duplicate names", () => {
   assert.equal(pals.length, 287);
@@ -26,8 +26,14 @@ test("guesses accept harmless punctuation and case but require variant names", (
   assert.equal(findPal("  FUACK-IGNIS! ", pals)?.number, "5B");
   assert.equal(findPal("Fuack", pals)?.number, "5");
   assert.equal(findPal("Fuack I", pals), undefined);
-  assert.equal(isNearMiss("Lambal", pals), true);
-  assert.equal(isNearMiss("unrelated", pals), false);
+});
+
+test("spelling suggestions handle missing letters and swapped letters without guessing unrelated names", () => {
+  assert.deepEqual(suggestPals("Lambal", pals).map((pal) => pal.name), ["Lamball"]);
+  assert.deepEqual(suggestPals("Fuakc", pals).map((pal) => pal.name), ["Fuack"]);
+  assert.deepEqual(suggestPals("unrelated", pals), []);
+  assert.deepEqual(suggestPals("Fuack", pals), []);
+  assert.deepEqual(suggestPals("Cap", [{ name: "Cat" }, { name: "Car" }]).map((pal) => pal.name), ["Cat", "Car"]);
 });
 
 test("clock keeps the timed limit and freezes while paused", () => {

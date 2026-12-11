@@ -32,25 +32,35 @@ export function findPal(guess, pals) {
 }
 
 function editDistance(a, b) {
-  const row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  const rows = Array.from({ length: a.length + 1 }, () => Array(b.length + 1).fill(0));
+  for (let i = 0; i <= a.length; i++) rows[i][0] = i;
+  for (let j = 0; j <= b.length; j++) rows[0][j] = j;
   for (let i = 1; i <= a.length; i++) {
-    let previous = row[0];
-    row[0] = i;
     for (let j = 1; j <= b.length; j++) {
-      const old = row[j];
-      row[j] = Math.min(row[j] + 1, row[j - 1] + 1, previous + (a[i - 1] === b[j - 1] ? 0 : 1));
-      previous = old;
+      rows[i][j] = Math.min(
+        rows[i - 1][j] + 1,
+        rows[i][j - 1] + 1,
+        rows[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1),
+      );
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+        rows[i][j] = Math.min(rows[i][j], rows[i - 2][j - 2] + 1);
+      }
     }
   }
-  return row[b.length];
+  return rows[a.length][b.length];
 }
 
-export function isNearMiss(guess, pals) {
+export function suggestPals(guess, pals, limit = 3) {
   const key = normalizeName(guess);
-  if (key.length < 5) return false;
+  if (key.length < 3) return [];
   const maxDistance = key.length >= 9 ? 2 : 1;
-  return pals.some((pal) => {
+  const matches = pals.flatMap((pal) => {
     const name = normalizeName(pal.name);
-    return Math.abs(name.length - key.length) <= maxDistance && editDistance(key, name) <= maxDistance;
+    if (Math.abs(name.length - key.length) > maxDistance) return [];
+    const distance = editDistance(key, name);
+    return distance > 0 && distance <= maxDistance ? [{ pal, distance }] : [];
   });
+  if (!matches.length) return [];
+  const closestDistance = Math.min(...matches.map(({ distance }) => distance));
+  return matches.filter(({ distance }) => distance === closestDistance).slice(0, limit).map(({ pal }) => pal);
 }

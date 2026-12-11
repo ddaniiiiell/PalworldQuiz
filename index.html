@@ -10,8 +10,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="./styles.css?v=3" />
-    <script type="module" src="./main.js?v=4"></script>
+    <link rel="stylesheet" href="./styles.css?v=4" />
+    <script type="module" src="./main.js?v=5"></script>
   </head>
   <body>
     <div class="site-shell">
@@ -79,6 +79,7 @@
               <label for="guessInput">NAME A PAL</label>
               <div class="guess-input-wrap"><input id="guessInput" name="guess" type="text" placeholder="Type a Pal's name..." spellcheck="false" autocapitalize="words" autocomplete="off" maxlength="60" /><button type="submit" aria-label="Submit guess">↵</button></div>
               <p id="guessFeedback" class="guess-feedback" role="status" aria-live="polite">Press Enter to add each Pal.</p>
+              <div id="suggestions" class="suggestions" aria-label="Spelling suggestions" hidden></div>
             </form>
             <div id="runActions" class="run-actions"><button id="pauseButton" class="secondary-button" type="button">Pause run</button><button id="giveUpButton" class="text-button" type="button">Give up</button></div>
             <div id="resultPanel" class="result-panel" hidden><div class="result-kicker">RUN COMPLETE ✦</div><h3 id="resultTitle">Nice work!</h3><p id="resultMessage"></p><div class="result-stats"><div><strong id="resultScore">0</strong><span>PALS NAMED</span></div><div><strong id="resultTime">00:00</strong><span>TIME</span></div></div><button id="newRunButton" class="primary-button" type="button">New challenge <span aria-hidden="true">↗</span></button><button id="shareButton" class="share-button" type="button">Copy result ↗</button></div>

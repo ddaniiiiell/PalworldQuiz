@@ -1,6 +1,6 @@
 # Paldeck Challenge
 
-A fan-made quiz to name all 287 entries in the Palworld Palpedia, including 84 variants. Choose a 20 minute countdown or an untimed clock. Progress is saved locally in your browser.
+A fan-made quiz to name all 287 entries in the Palworld Palpedia, including 84 variants. Choose a 20 minute countdown or an untimed clock. Close misspellings offer a correction button that adds the intended Pal. Progress is saved locally in your browser.
 
 ## Run locally
 

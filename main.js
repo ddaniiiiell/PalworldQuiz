@@ -1,5 +1,5 @@
 import { pals } from "./pals.js";
-import { TIMED_LIMIT_MS, elapsedMs, remainingMs, formatTime, findPal, isNearMiss } from "./quiz.js";
+import { TIMED_LIMIT_MS, elapsedMs, remainingMs, formatTime, findPal, suggestPals } from "./quiz.js?v=2";
 
 const STORAGE_KEY = "paldeck-challenge-run-v1";
 const TOTAL = pals.length;
@@ -40,6 +40,7 @@ function saveRun() {
 function startRun(mode) {
   run = { mode, phase: "playing", found: [], elapsedMs: 0, startedAt: Date.now(), endReason: null };
   filter = "all";
+  clearSuggestions();
   saveRun();
   render();
   $("guessInput").focus();
@@ -48,6 +49,7 @@ function startRun(mode) {
 
 function finishRun(reason) {
   if (!run || run.phase === "finished") return;
+  clearSuggestions();
   run.elapsedMs = run.mode === "timed" && reason === "time" ? TIMED_LIMIT_MS : elapsedMs(run);
   run.phase = "finished";
   run.endReason = reason;
@@ -58,6 +60,7 @@ function finishRun(reason) {
 
 function togglePause() {
   if (!run || run.phase === "finished") return;
+  clearSuggestions();
   if (run.phase === "playing") {
     run.elapsedMs = elapsedMs(run);
     run.phase = "paused";
@@ -70,17 +73,55 @@ function togglePause() {
   if (run.phase === "playing") $("guessInput").focus();
 }
 
-function setFeedback(message, kind = "") {
+function setFeedback(message, kind = "", persistent = false) {
   const node = $("guessFeedback");
   node.textContent = message;
   node.className = `guess-feedback ${kind}`;
   clearTimeout(feedbackTimeout);
-  if (kind) feedbackTimeout = setTimeout(() => {
+  if (kind && !persistent) feedbackTimeout = setTimeout(() => {
     if (run?.phase === "playing") {
       node.textContent = "Press Enter to add each Pal.";
       node.className = "guess-feedback";
     }
   }, 3500);
+}
+
+function clearSuggestions() {
+  const container = $("suggestions");
+  container.replaceChildren();
+  container.hidden = true;
+}
+
+function showSuggestions(matches) {
+  const container = $("suggestions");
+  container.replaceChildren();
+  for (const pal of matches) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "suggestion-button";
+    button.textContent = `Did you mean ${pal.name}?`;
+    button.addEventListener("click", () => acceptPal(pal));
+    container.append(button);
+  }
+  container.hidden = false;
+}
+
+function acceptPal(pal) {
+  if (!run || run.phase !== "playing") return;
+  const input = $("guessInput");
+  clearSuggestions();
+  if (run.found.includes(pal.number)) {
+    setFeedback(`${pal.name} is already in your Palpedia.`, "error");
+    input.select();
+    return;
+  }
+  run.found.push(pal.number);
+  input.value = "";
+  saveRun();
+  setFeedback(`+1 found! ${pal.name} added to your Palpedia.`, "success");
+  renderGame();
+  if (run.found.length === TOTAL) finishRun("complete");
+  else input.focus();
 }
 
 function submitGuess(event) {
@@ -91,19 +132,16 @@ function submitGuess(event) {
   if (!guess) return;
   const pal = findPal(guess, pals);
   if (pal) {
-    if (run.found.includes(pal.number)) {
-      setFeedback(`${pal.name} is already in your Palpedia.`, "error");
-      input.select();
-      return;
-    }
-    run.found.push(pal.number);
-    input.value = "";
-    saveRun();
-    setFeedback(`+1 found! ${pal.name} added to your Palpedia.`, "success");
-    renderGame();
-    if (run.found.length === TOTAL) finishRun("complete");
+    acceptPal(pal);
   } else {
-    setFeedback(isNearMiss(guess, pals) ? "Close! Check the spelling and try again." : "No match. Try the full Pal name, including its variant.", "error");
+    const matches = suggestPals(guess, pals);
+    if (matches.length) {
+      showSuggestions(matches);
+      setFeedback(matches.length === 1 ? "Close! Select the suggestion to add that Pal." : "Close! Choose the Pal you meant below.", "error", true);
+    } else {
+      clearSuggestions();
+      setFeedback("No match. Try the full Pal name, including its variant.", "error");
+    }
     input.select();
   }
 }
@@ -253,6 +291,12 @@ function closeDialog() {
 document.querySelectorAll('input[name="mode"]').forEach((input) => input.addEventListener("change", updateModeSelection));
 $("startButton").addEventListener("click", () => startRun(document.querySelector('input[name="mode"]:checked').value));
 $("guessForm").addEventListener("submit", submitGuess);
+$("guessInput").addEventListener("input", () => {
+  if (!$("suggestions").hidden) {
+    clearSuggestions();
+    setFeedback("Press Enter to add each Pal.");
+  }
+});
 $("pauseButton").addEventListener("click", togglePause);
 $("giveUpButton").addEventListener("click", openDialog);
 $("dialogCancel").addEventListener("click", () => { closeDialog(); $("giveUpButton").focus(); });
