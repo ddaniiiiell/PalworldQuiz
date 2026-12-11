@@ -43,6 +43,7 @@ function loadRun() {
       mode: saved.mode,
       phase: saved.phase,
       found: [...new Set(Array.isArray(saved.found) ? saved.found.filter((number) => validNumbers.has(number)) : [])],
+      showPictures: saved.showPictures === true,
       elapsedMs: Math.max(0, Number(saved.elapsedMs) || 0),
       startedAt: Number(saved.startedAt) || Date.now(),
       endReason: saved.endReason || null,
@@ -61,7 +62,7 @@ function startRun(mode) {
     startPractice();
     return;
   }
-  run = { mode, phase: "playing", found: [], elapsedMs: 0, startedAt: Date.now(), endReason: null };
+  run = { mode, phase: "playing", found: [], showPictures: $("pictureCluesInput").checked, elapsedMs: 0, startedAt: Date.now(), endReason: null };
   filter = "all";
   clearSuggestions();
   saveRun();
@@ -307,10 +308,10 @@ function renderPractice() {
   }
 }
 
-function tileFor(pal, found, finished) {
+function tileFor(pal, found, finished, showPictures) {
   const tile = document.createElement("div");
-  tile.className = `pal-tile ${found ? "found" : finished ? "missed" : "unknown"}`;
-  tile.setAttribute("aria-label", `Number ${pal.number}: ${found || finished ? pal.name : "unknown"}`);
+  tile.className = `pal-tile ${found ? "found" : finished ? "missed" : showPictures ? "unknown picture-clue" : "unknown"}`;
+  tile.setAttribute("aria-label", `Number ${pal.number}: ${found || finished ? pal.name : showPictures ? "name unknown, portrait clue shown" : "unknown"}`);
 
   const number = document.createElement("span");
   number.className = "pal-tile-number";
@@ -323,11 +324,11 @@ function tileFor(pal, found, finished) {
   mark.textContent = found ? "✓" : finished ? "×" : "?";
   tile.append(mark);
 
-  if (found || finished) {
+  if (found || finished || showPictures) {
     const image = document.createElement("img");
     image.className = "pal-tile-image";
     image.src = palImage(pal);
-    image.alt = "";
+    image.alt = found || finished ? "" : "Pal portrait clue";
     image.loading = "lazy";
     image.onerror = () => image.remove();
     tile.append(image);
@@ -368,7 +369,7 @@ function renderIndex() {
     heading.append(first, document.createTextNode(group.label.split(" / ")[1]));
     const grid = document.createElement("div");
     grid.className = "pal-grid";
-    grid.append(...entries.map((pal) => tileFor(pal, found.has(pal.number), finished)));
+    grid.append(...entries.map((pal) => tileFor(pal, found.has(pal.number), finished, run.showPictures)));
     section.append(heading, grid);
     container.append(section);
   }
@@ -395,7 +396,10 @@ function renderGame() {
   $("missingFilterCount").textContent = String(TOTAL - run.found.length);
   $("allFilterCount").textContent = String(TOTAL);
   $("indexCount").textContent = String(TOTAL - run.found.length);
-  $("indexSubtitle").textContent = finished ? "The remaining names are revealed below." : "Names appear as you remember them. Variants have their own slots.";
+  $("indexSubtitle").textContent = finished ? "The remaining names are revealed below." : run.showPictures ? "Use the portraits as clues. Names appear when you remember them." : "Names appear as you remember them. Variants have their own slots.";
+  $("pictureCluesButton").hidden = finished;
+  $("pictureCluesButton").textContent = run.showPictures ? "Pictures on" : "Pictures off";
+  $("pictureCluesButton").setAttribute("aria-pressed", String(run.showPictures));
   $("guessInput").disabled = finished || paused;
   $("guessForm").hidden = finished;
   $("runActions").hidden = finished;
@@ -426,6 +430,7 @@ function render() {
 function updateModeSelection() {
   document.querySelectorAll(".mode-option").forEach((option) => option.classList.toggle("selected", option.querySelector("input").checked));
   const practice = document.querySelector('input[name="mode"]:checked')?.value === "practice";
+  $("pictureCluesOption").hidden = practice;
   $("startButton").firstChild.textContent = practice ? "Start practicing " : "Start the challenge ";
   const due = practiceDueCount(pals, loadPracticeRecords());
   $("setupNote").textContent = practice
@@ -444,6 +449,13 @@ function closeDialog() {
 
 document.querySelectorAll('input[name="mode"]').forEach((input) => input.addEventListener("change", updateModeSelection));
 $("startButton").addEventListener("click", () => startRun(document.querySelector('input[name="mode"]:checked').value));
+$("pictureCluesButton").addEventListener("click", () => {
+  if (!run || run.mode === "practice" || run.phase === "finished") return;
+  run.showPictures = !run.showPictures;
+  $("pictureCluesInput").checked = run.showPictures;
+  saveRun();
+  renderGame();
+});
 $("guessForm").addEventListener("submit", submitGuess);
 $("guessInput").addEventListener("input", () => {
   if (!$("suggestions").hidden) {
@@ -459,6 +471,7 @@ $("confirmDialog").addEventListener("click", (event) => { if (event.target === $
 document.addEventListener("keydown", (event) => { if (event.key === "Escape" && !$("confirmDialog").hidden) closeDialog(); });
 $("newRunButton").addEventListener("click", () => {
   const lastMode = run.mode;
+  $("pictureCluesInput").checked = run.showPictures;
   run = null;
   localStorage.removeItem(STORAGE_KEY);
   document.querySelector(`input[name="mode"][value="${lastMode}"]`).checked = true;
