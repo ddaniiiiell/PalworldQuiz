@@ -121,7 +121,7 @@ function updateTimer() {
 
 function palImage(pal) {
   const slug = pal.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-  return `https://cdn.mobalytics.gg/cdn-cgi/image/format%3Dauto%2Cwidth%3D160/assets/news/images/palworld/pals/${slug}.png`;
+  return `./images/pals/${slug}.png`;
 }
 
 function tileFor(pal, found, finished) {

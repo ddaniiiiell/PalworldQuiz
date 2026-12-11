@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { pals } from "../pals.js";
 import { TIMED_LIMIT_MS, elapsedMs, remainingMs, formatTime, findPal, isNearMiss, normalizeName } from "../quiz.js";
 
@@ -10,6 +11,14 @@ test("the Palpedia has 203 base Pals and 84 variants without duplicate names", (
   assert.equal(new Set(pals.map((pal) => normalizeName(pal.name))).size, pals.length);
   assert.equal(pals[0].name, "Lamball");
   assert.equal(pals.at(-1).name, "Panthalus");
+});
+
+test("every Pal has a bundled PNG portrait", async () => {
+  for (const pal of pals) {
+    const slug = pal.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    const image = await readFile(new URL(`../images/pals/${slug}.png`, import.meta.url));
+    assert.equal(image.subarray(0, 8).toString("hex"), "89504e470d0a1a0a", pal.name);
+  }
 });
 
 test("guesses accept harmless punctuation and case but require variant names", () => {
