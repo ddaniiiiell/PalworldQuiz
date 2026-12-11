@@ -18,6 +18,7 @@ test("every Pal has a bundled PNG portrait", async () => {
     const slug = pal.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
     const image = await readFile(new URL(`../images/pals/${slug}.png`, import.meta.url));
     assert.equal(image.subarray(0, 8).toString("hex"), "89504e470d0a1a0a", pal.name);
+    assert.notEqual(image.readUInt32BE(16), 131, `${pal.name} still has a framed icon`);
   }
 });
 

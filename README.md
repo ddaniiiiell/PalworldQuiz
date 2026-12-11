@@ -12,7 +12,7 @@ Open <http://localhost:4173>. Run the checks with `npm test`.
 
 ## Data and credits
 
-Pal names, numbers, elements and portraits follow [Mobalytics' Palpedia list](https://mobalytics.gg/gamebase/guides/palworld-all-pals), updated October 15, 2026. The 160 × 160 portraits are stored in `images/pals/` because the source CDN blocks requests from other sites. Palworld and its characters belong to Pocketpair. This is an unofficial fan project.
+Pal names, numbers and elements follow [Mobalytics' Palpedia list](https://mobalytics.gg/gamebase/guides/palworld-all-pals), updated October 15, 2026. Portraits are stored in `images/pals/` because the source CDN blocks requests from other sites. The 73 frame-free replacements came from [AlbertoJALJ's extracted game icons](https://github.com/AlbertoJALJ/palworld/tree/claude/palworld-data-api-2jsthk/src/palworld_api/web/icons), matched by Palpedia number. Palworld and its artwork belong to Pocketpair. This is an unofficial fan project.
 
 ## Deployment
 

@@ -121,7 +121,7 @@ function updateTimer() {
 
 function palImage(pal) {
   const slug = pal.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-  return `./images/pals/${slug}.png`;
+  return `./images/pals/${slug}.png?v=2`;
 }
 
 function tileFor(pal, found, finished) {
