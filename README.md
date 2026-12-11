@@ -1,6 +1,8 @@
 # Paldeck Challenge
 
-A fan-made quiz to name all 287 entries in the Palworld Palpedia, including 84 variants. Choose a 20 minute countdown or an untimed clock. Close misspellings offer a correction button that adds the intended Pal. Progress is saved locally in your browser.
+A fan-made quiz to name all 287 entries in the Palworld Palpedia, including 84 variants. Choose a 20 minute countdown, an untimed clock, or portrait practice. Close misspellings in the quiz offer a correction button that adds the intended Pal. Progress is saved locally in your browser.
+
+Practice presents 12 Pal portraits at a time. Players type a name from memory, can request a first-letter and element hint, and see the correct answer after every attempt. Pals recalled without help are scheduled for review after 1, 3, 7, 14, then 30 days. Missed or hinted Pals stay due for another deck. A finished quiz also offers a button to practice its missing Pals first. Practice records and the current deck are stored in the browser.
 
 ## Run locally
 

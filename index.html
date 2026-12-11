@@ -4,14 +4,14 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#111811" />
-    <meta name="description" content="Name all 287 Pals in the Palworld Palpedia. Play the 20 minute challenge or take your time in untimed mode." />
+    <meta name="description" content="Name all 287 Pals in the Palworld Palpedia. Race the clock, take your time, or learn with portrait practice." />
     <title>Paldeck Challenge — Name every Pal</title>
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="./styles.css?v=4" />
-    <script type="module" src="./main.js?v=5"></script>
+    <link rel="stylesheet" href="./styles.css?v=6" />
+    <script type="module" src="./main.js?v=6"></script>
   </head>
   <body>
     <div class="site-shell">
@@ -46,9 +46,15 @@
                   <span class="mode-text"><strong>Take your time</strong><small>Clock counts up</small></span>
                   <span class="radio-indicator" aria-hidden="true"></span>
                 </label>
+                <label class="mode-option practice-option" id="practiceOption">
+                  <input type="radio" name="mode" value="practice" />
+                  <span class="mode-icon" aria-hidden="true">✳</span>
+                  <span class="mode-text"><strong>Practice Pals</strong><small>12 portraits · recall, feedback, and later reviews</small></span>
+                  <span class="radio-indicator" aria-hidden="true"></span>
+                </label>
               </div>
               <button id="startButton" class="primary-button" type="button">Start the challenge <span aria-hidden="true">↗</span></button>
-              <p class="setup-note">Names are accepted in any order. Press Enter after each guess.</p>
+              <p id="setupNote" class="setup-note">Names are accepted in any order. Press Enter after each guess.</p>
             </div>
             <div class="home-stats"><span><strong>203</strong> original Pals</span><i></i><span><strong>84</strong> variants</span><i></i><span><strong>1</strong> complete Palpedia</span></div>
           </div>
@@ -82,7 +88,7 @@
               <div id="suggestions" class="suggestions" aria-label="Spelling suggestions" hidden></div>
             </form>
             <div id="runActions" class="run-actions"><button id="pauseButton" class="secondary-button" type="button">Pause run</button><button id="giveUpButton" class="text-button" type="button">Give up</button></div>
-            <div id="resultPanel" class="result-panel" hidden><div class="result-kicker">RUN COMPLETE ✦</div><h3 id="resultTitle">Nice work!</h3><p id="resultMessage"></p><div class="result-stats"><div><strong id="resultScore">0</strong><span>PALS NAMED</span></div><div><strong id="resultTime">00:00</strong><span>TIME</span></div></div><button id="newRunButton" class="primary-button" type="button">New challenge <span aria-hidden="true">↗</span></button><button id="shareButton" class="share-button" type="button">Copy result ↗</button></div>
+            <div id="resultPanel" class="result-panel" hidden><div class="result-kicker">RUN COMPLETE ✦</div><h3 id="resultTitle">Nice work!</h3><p id="resultMessage"></p><div class="result-stats"><div><strong id="resultScore">0</strong><span>PALS NAMED</span></div><div><strong id="resultTime">00:00</strong><span>TIME</span></div></div><button id="practiceMissesButton" class="secondary-button result-practice-button" type="button">Practice missing Pals ✳</button><button id="newRunButton" class="primary-button" type="button">New challenge <span aria-hidden="true">↗</span></button><button id="shareButton" class="share-button" type="button">Copy result ↗</button></div>
             <div class="sidebar-foot">Correct names appear in their index slots. Variants count as separate entries.</div>
           </aside>
 
@@ -92,6 +98,31 @@
             <div id="indexGroups" class="index-groups"></div>
             <div class="index-end">YOU'VE REACHED THE END OF THE PALPEDIA <span>✦</span></div>
           </div>
+        </section>
+
+        <section id="practiceScreen" class="practice-screen" hidden>
+          <div class="practice-heading"><div><div class="section-kicker">YOUR TRAINING GROUND / <span>NO TIMER</span></div><h2>Practice Pals<span>.</span></h2><p>Look at the portrait, recall the name, then check your answer. Missed Pals come back for review.</p></div><div class="practice-heading-count"><strong id="practiceProgress">1 / 12</strong><span>CARDS IN THIS DECK</span></div></div>
+          <div id="practicePlay" class="practice-layout">
+            <aside class="practice-sidebar">
+              <div class="practice-stat"><span>RECALLED WITHOUT HELP</span><strong id="practiceRecalled">0</strong></div>
+              <div class="practice-stat"><span>REVIEW LATER</span><strong id="practiceMissed">0</strong></div>
+              <div class="practice-meter"><div id="practiceMeterFill"></div></div>
+              <p>Try to name each Pal before using a hint. A hint or a missed answer puts that Pal back into your review list.</p>
+              <button id="practiceExitButton" class="text-button" type="button">End practice</button>
+            </aside>
+            <div class="practice-card">
+              <div class="practice-card-top"><span id="practiceNumber">PAL #001</span><span id="practiceCardCount">CARD 1 OF 12</span></div>
+              <div class="practice-art"><img id="practiceImage" alt="Portrait of the Pal to name" /></div>
+              <div id="practicePrompt" class="practice-prompt">
+                <h3>Who is this Pal?</h3>
+                <p id="practiceHintText" class="practice-hint" hidden></p>
+                <form id="practiceForm" autocomplete="off"><label for="practiceInput" class="visually-hidden">Pal name</label><div class="guess-input-wrap"><input id="practiceInput" type="text" placeholder="Type the Pal's name..." spellcheck="false" autocapitalize="words" autocomplete="off" maxlength="60" /><button type="submit" aria-label="Check answer">↵</button></div></form>
+                <div class="practice-helper-actions"><button id="practiceHintButton" type="button">Show a hint</button><button id="practiceRevealButton" type="button">I don't know</button></div>
+              </div>
+              <div id="practiceFeedback" class="practice-answer" role="status" aria-live="polite" hidden><span id="practiceFeedbackLabel"></span><strong id="practiceAnswerName"></strong><p id="practiceAnswerDetail"></p><button id="practiceNextButton" class="primary-button" type="button">Next Pal <span aria-hidden="true">↗</span></button></div>
+            </div>
+          </div>
+          <div id="practiceResult" class="practice-result" hidden><div class="result-kicker">DECK COMPLETE ✦</div><h3>Good practice<span>.</span></h3><p id="practiceResultSummary"></p><div id="practiceReviewList" class="practice-review-list"></div><div class="practice-result-actions"><button id="practiceAgainButton" class="primary-button" type="button">Practice another deck <span aria-hidden="true">↗</span></button><button id="practiceHomeButton" class="secondary-button" type="button">Back to challenges</button></div></div>
         </section>
       </main>
 

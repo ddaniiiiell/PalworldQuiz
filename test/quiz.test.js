@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { pals } from "../pals.js";
 import { TIMED_LIMIT_MS, elapsedMs, remainingMs, formatTime, findPal, suggestPals, normalizeName } from "../quiz.js";
+import { nextPracticeRecord, selectPracticeDeck, practiceDueCount } from "../practice.js";
 
 test("the Palpedia has 203 base Pals and 84 variants without duplicate names", () => {
   assert.equal(pals.length, 287);
@@ -43,4 +44,26 @@ test("clock keeps the timed limit and freezes while paused", () => {
   assert.equal(elapsedMs({ ...playing, phase: "paused" }, 4000), 2000);
   assert.equal(formatTime(TIMED_LIMIT_MS), "20:00");
   assert.equal(formatTime(3661000), "01:01:01");
+});
+
+test("practice schedules unaided recall later and keeps missed Pals due", () => {
+  const now = 1_700_000_000_000;
+  const day = 24 * 60 * 60 * 1000;
+  const first = nextPracticeRecord(undefined, true, now);
+  assert.deepEqual(first, { streak: 1, dueAt: now + day, misses: 0 });
+  const second = nextPracticeRecord(first, true, now + day);
+  assert.deepEqual(second, { streak: 2, dueAt: now + 4 * day, misses: 0 });
+  assert.deepEqual(nextPracticeRecord(second, false, now + day), { streak: 0, dueAt: now + day, misses: 1 });
+});
+
+test("practice deck prioritizes chosen misses, then due reviews, then new Pals", () => {
+  const sample = pals.slice(0, 5);
+  const now = 1_700_000_000_000;
+  const records = {
+    "1": { streak: 1, dueAt: now + 1000, misses: 0 },
+    "2": { streak: 0, dueAt: now, misses: 1 },
+    "3": { streak: 1, dueAt: now + 1000, misses: 0 },
+  };
+  assert.equal(practiceDueCount(sample, records, now), 1);
+  assert.deepEqual(selectPracticeDeck(sample, records, ["3"], 5, now, () => 0.99), ["3", "2", "4", "5", "1"]);
 });

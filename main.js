@@ -1,9 +1,12 @@
 import { pals } from "./pals.js";
 import { TIMED_LIMIT_MS, elapsedMs, remainingMs, formatTime, findPal, suggestPals } from "./quiz.js?v=2";
+import { nextPracticeRecord, selectPracticeDeck, practiceDueCount } from "./practice.js?v=1";
 
 const STORAGE_KEY = "paldeck-challenge-run-v1";
+const PRACTICE_KEY = "paldeck-practice-records-v1";
 const TOTAL = pals.length;
 const validNumbers = new Set(pals.map((pal) => pal.number));
+const palByNumber = new Map(pals.map((pal) => [pal.number, pal]));
 const groups = [
   { first: 1, last: 50, label: "001—050 / THE BEGINNING" },
   { first: 51, last: 100, label: "051—100 / THE WILD EXPANDS" },
@@ -19,7 +22,23 @@ let feedbackTimeout;
 function loadRun() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    if (!saved || !["timed", "untimed"].includes(saved.mode) || !["playing", "paused", "finished"].includes(saved.phase)) return null;
+    if (!saved || !["timed", "untimed", "practice"].includes(saved.mode) || !["playing", "paused", "finished"].includes(saved.phase)) return null;
+    if (saved.mode === "practice") {
+      if (saved.phase === "paused") return null;
+      const practice = saved.practice;
+      if (!practice || !Array.isArray(practice.deck) || !practice.deck.length || practice.deck.some((number) => !validNumbers.has(number)) || !Number.isInteger(practice.position) || practice.position < 0 || practice.position >= practice.deck.length) return null;
+      return {
+        mode: "practice", phase: saved.phase,
+        practice: {
+          deck: practice.deck,
+          position: practice.position,
+          recalled: Array.isArray(practice.recalled) ? practice.recalled.filter((number) => validNumbers.has(number)) : [],
+          missed: Array.isArray(practice.missed) ? practice.missed.filter((number) => validNumbers.has(number)) : [],
+          hinted: !!practice.hinted,
+          answer: practice.answer && typeof practice.answer === "object" ? practice.answer : null,
+        },
+      };
+    }
     return {
       mode: saved.mode,
       phase: saved.phase,
@@ -38,6 +57,10 @@ function saveRun() {
 }
 
 function startRun(mode) {
+  if (mode === "practice") {
+    startPractice();
+    return;
+  }
   run = { mode, phase: "playing", found: [], elapsedMs: 0, startedAt: Date.now(), endReason: null };
   filter = "all";
   clearSuggestions();
@@ -48,7 +71,7 @@ function startRun(mode) {
 }
 
 function finishRun(reason) {
-  if (!run || run.phase === "finished") return;
+  if (!run || run.mode === "practice" || run.phase === "finished") return;
   clearSuggestions();
   run.elapsedMs = run.mode === "timed" && reason === "time" ? TIMED_LIMIT_MS : elapsedMs(run);
   run.phase = "finished";
@@ -162,6 +185,128 @@ function palImage(pal) {
   return `./images/pals/${slug}.png?v=2`;
 }
 
+function loadPracticeRecords() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(PRACTICE_KEY));
+    if (!saved || typeof saved !== "object" || Array.isArray(saved)) return {};
+    return Object.fromEntries(Object.entries(saved).filter(([number, record]) =>
+      validNumbers.has(number) && record && Number.isFinite(record.dueAt) && Number.isFinite(record.streak) && Number.isFinite(record.misses),
+    ));
+  } catch {
+    return {};
+  }
+}
+
+function savePracticeRecords(records) {
+  try { localStorage.setItem(PRACTICE_KEY, JSON.stringify(records)); } catch { /* Private browsing may block storage. */ }
+}
+
+function startPractice(focusNumbers = []) {
+  const deck = selectPracticeDeck(pals, loadPracticeRecords(), focusNumbers);
+  run = { mode: "practice", phase: "playing", practice: { deck, position: 0, recalled: [], missed: [], hinted: false, answer: null } };
+  saveRun();
+  render();
+  $("practiceInput").focus();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function practiceTarget() {
+  return palByNumber.get(run.practice.deck[run.practice.position]);
+}
+
+function answerPractice(guess, reveal = false) {
+  if (run?.mode !== "practice" || run.phase !== "playing" || run.practice.answer) return;
+  const pal = practiceTarget();
+  const correct = !reveal && findPal(guess, pals)?.number === pal.number;
+  const recalled = correct && !run.practice.hinted;
+  const records = loadPracticeRecords();
+  records[pal.number] = nextPracticeRecord(records[pal.number], recalled);
+  savePracticeRecords(records);
+  (recalled ? run.practice.recalled : run.practice.missed).push(pal.number);
+  run.practice.answer = { correct, recalled, guess: reveal ? "" : guess.trim() };
+  saveRun();
+  renderPractice();
+  $("practiceNextButton").focus();
+}
+
+function nextPracticeCard() {
+  if (run?.mode !== "practice" || !run.practice.answer) return;
+  if (run.practice.position === run.practice.deck.length - 1) {
+    run.phase = "finished";
+  } else {
+    run.practice.position++;
+    run.practice.hinted = false;
+    run.practice.answer = null;
+  }
+  saveRun();
+  render();
+  if (run.phase === "playing") $("practiceInput").focus();
+}
+
+function leavePractice() {
+  run = null;
+  localStorage.removeItem(STORAGE_KEY);
+  document.querySelector('input[name="mode"][value="practice"]').checked = true;
+  render();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function renderPracticeResult() {
+  const { deck, recalled, missed } = run.practice;
+  $("practiceResultSummary").textContent = `${recalled.length} of ${deck.length} recalled without help. ${missed.length ? `${missed.length} ${missed.length === 1 ? "Pal needs" : "Pals need"} another look and will come up in a later deck.` : "Every Pal in this deck is set for a later review."}`;
+  const list = $("practiceReviewList");
+  list.replaceChildren();
+  for (const number of missed) {
+    const pal = palByNumber.get(number);
+    const item = document.createElement("div");
+    item.className = "practice-review-item";
+    const image = document.createElement("img");
+    image.src = palImage(pal);
+    image.alt = "";
+    const name = document.createElement("span");
+    name.textContent = `#${pal.number} ${pal.name}`;
+    item.append(image, name);
+    list.append(item);
+  }
+  $("practiceAgainButton").textContent = missed.length ? "Review these in another deck ↗" : "Practice another deck ↗";
+}
+
+function renderPractice() {
+  const practice = run.practice;
+  const finished = run.phase === "finished";
+  $("practicePlay").hidden = finished;
+  $("practiceResult").hidden = !finished;
+  $("practiceProgress").textContent = finished ? `${practice.deck.length} / ${practice.deck.length}` : `${practice.position + 1} / ${practice.deck.length}`;
+  if (finished) {
+    renderPracticeResult();
+    return;
+  }
+  const pal = practiceTarget();
+  const answer = practice.answer;
+  $("practiceNumber").textContent = `PAL #${pal.number}`;
+  $("practiceCardCount").textContent = `CARD ${practice.position + 1} OF ${practice.deck.length}`;
+  $("practiceImage").src = palImage(pal);
+  $("practiceRecalled").textContent = String(practice.recalled.length);
+  $("practiceMissed").textContent = String(practice.missed.length);
+  $("practiceMeterFill").style.width = `${((practice.position + (answer ? 1 : 0)) / practice.deck.length) * 100}%`;
+  $("practicePrompt").hidden = !!answer;
+  $("practiceFeedback").hidden = !answer;
+  $("practiceHintText").hidden = !practice.hinted;
+  $("practiceHintText").textContent = `Starts with ${pal.name[0]} · ${pal.element} element`;
+  $("practiceInput").value = answer ? answer.guess : "";
+  if (answer) {
+    $("practiceFeedback").classList.toggle("needs-review", !answer.recalled);
+    $("practiceFeedbackLabel").textContent = answer.recalled ? "RECALLED ✦" : "REVIEW LATER ↻";
+    $("practiceAnswerName").textContent = pal.name;
+    $("practiceAnswerDetail").textContent = answer.recalled
+      ? `Correct. You'll see this Pal again in a later practice session.`
+      : answer.correct ? "Correct with a hint. Try to recall it unaided next time."
+        : answer.guess ? `You entered “${answer.guess}”. The correct name is above; this Pal will return for review.`
+          : "Now you know the name. This Pal will return for review.";
+    $("practiceNextButton").firstChild.textContent = practice.position === practice.deck.length - 1 ? "See deck results " : "Next Pal ";
+  }
+}
+
 function tileFor(pal, found, finished) {
   const tile = document.createElement("div");
   tile.className = `pal-tile ${found ? "found" : finished ? "missed" : "unknown"}`;
@@ -256,6 +401,7 @@ function renderGame() {
   $("runActions").hidden = finished;
   $("pauseButton").textContent = paused ? "Resume run" : "Pause run";
   $("resultPanel").hidden = !finished;
+  $("practiceMissesButton").hidden = !finished || run.found.length === TOTAL;
   if (paused) setFeedback("Paused. Resume your run to keep guessing.");
   if (finished) {
     $("resultTitle").textContent = run.endReason === "complete" ? "Palpedia complete!" : run.endReason === "time" ? "Time's up!" : "Run ended.";
@@ -270,13 +416,21 @@ function renderGame() {
 
 function render() {
   $("homeScreen").hidden = !!run;
-  $("gameScreen").hidden = !run;
-  if (run) renderGame();
+  $("gameScreen").hidden = !run || run.mode === "practice";
+  $("practiceScreen").hidden = !run || run.mode !== "practice";
+  if (run?.mode === "practice") renderPractice();
+  else if (run) renderGame();
   else updateModeSelection();
 }
 
 function updateModeSelection() {
   document.querySelectorAll(".mode-option").forEach((option) => option.classList.toggle("selected", option.querySelector("input").checked));
+  const practice = document.querySelector('input[name="mode"]:checked')?.value === "practice";
+  $("startButton").firstChild.textContent = practice ? "Start practicing " : "Start the challenge ";
+  const due = practiceDueCount(pals, loadPracticeRecords());
+  $("setupNote").textContent = practice
+    ? `${due ? `${due} ${due === 1 ? "Pal is" : "Pals are"} due for review. ` : ""}Name portraits from memory; missed answers are shown for later review.`
+    : "Names are accepted in any order. Press Enter after each guess.";
 }
 
 function openDialog() {
@@ -321,6 +475,26 @@ $("shareButton").addEventListener("click", async () => {
     $("shareButton").textContent = "Copy unavailable";
   }
 });
+$("practiceMissesButton").addEventListener("click", () => startPractice(pals.filter((pal) => !run.found.includes(pal.number)).map((pal) => pal.number)));
+$("practiceForm").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const guess = $("practiceInput").value.trim();
+  if (guess) answerPractice(guess);
+});
+$("practiceHintButton").addEventListener("click", () => {
+  if (run?.mode !== "practice" || run.phase !== "playing" || run.practice.answer) return;
+  run.practice.hinted = true;
+  saveRun();
+  const pal = practiceTarget();
+  $("practiceHintText").textContent = `Starts with ${pal.name[0]} · ${pal.element} element`;
+  $("practiceHintText").hidden = false;
+  $("practiceInput").focus();
+});
+$("practiceRevealButton").addEventListener("click", () => answerPractice("", true));
+$("practiceNextButton").addEventListener("click", nextPracticeCard);
+$("practiceExitButton").addEventListener("click", leavePractice);
+$("practiceAgainButton").addEventListener("click", () => startPractice(run.practice.missed));
+$("practiceHomeButton").addEventListener("click", leavePractice);
 $("filterButtons").addEventListener("click", (event) => {
   const button = event.target.closest("button[data-filter]");
   if (!button) return;
